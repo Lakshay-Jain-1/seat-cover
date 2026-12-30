@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Seat cover studio</title>
+<meta name="claude:search" content="A 3D car seat cover configurator. Turn and zoom a car seat, tap a part of it, and change the cover's colours, stitching, quilting pattern, material and panel shape with the seat updating at once. A Show off button plays a tour: the cover slides on, the seat spins, and the stitching comes up close. Neutral showroom stage with swatch controls below on phones and beside it on desktop. Also known as a product customiser or seat cover visualiser.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#161616);--ink:light-dark(#141414,#f3f3f1);--soft:light-dark(#5a5a58,#b0b0ac);--line:light-dark(#dcdcd9,#383836);--s1:light-dark(#f7f7f5,#4a4a48);--s2:light-dark(#c9c9c5,#1d1d1c);--chip:light-dark(#f1f1ee,#262625);--red:light-dark(#cf1f28,#ff5a5f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Barlow,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:minmax(0,1fr) auto}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+h1,h2{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif;font-weight:600;margin:0;line-height:1.05}
+#stage{position:relative;background:radial-gradient(120% 90% at 50% 38%,var(--s1),var(--s2));overflow:hidden}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#view:active{cursor:grabbing}
+header{position:absolute;inset:14px 16px auto;pointer-events:none;transition:opacity .2s}header.off,#hint.off{opacity:0}
+h1{font-size:clamp(20px,3.2vw,40px)}
+#hint{margin:4px 0 0;font-size:14px;color:var(--soft);max-width:17ch;transition:opacity .3s}
+#msg{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;color:var(--soft)}
+#msg[hidden]{display:none}
+#views{position:absolute;right:12px;top:12px;display:grid;gap:6px}
+#views button{width:44px;height:44px;border-radius:50%;background:var(--bg);display:grid;place-items:center}
+#views svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#angles{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;background:var(--bg);border-radius:24px;padding:3px}
+#angles button{min-height:44px;padding:0 clamp(9px,2.6vw,14px);border-radius:22px;font-size:15px;white-space:nowrap}
+#angles #show{background:light-dark(#cf1f28,#d92a33);color:#fff;font-weight:600;min-width:82px}
+#panel{display:grid;grid-template-rows:auto auto auto;background:var(--bg)}
+#tabs{display:flex;overflow-x:auto;scrollbar-width:none;padding:0 8px;border-bottom:1px solid var(--line)}
+#tabs::-webkit-scrollbar{display:none}
+#tabs button{flex:none;min-height:46px;padding:0 11px;color:var(--soft);border-bottom:3px solid transparent}
+#tabs button[aria-selected=true]{color:var(--ink);border-color:var(--red)}
+section{display:none}section.on{display:block}
+section h2{display:none}
+.row{display:flex;gap:4px;overflow-x:auto;padding:12px 12px 10px;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+.opt{flex:none;width:76px;display:grid;justify-items:center;align-content:start;gap:6px;font-size:13px;line-height:1.15;text-align:center;padding:4px 2px;border-radius:10px}
+.opt i{width:48px;height:48px;border-radius:50%;display:block;border:1px solid light-dark(#0002,#fff3);outline:3px solid transparent;outline-offset:2px;overflow:hidden}
+.opt.sq i{border-radius:12px;background:var(--chip);width:56px;border-color:transparent}
+.opt.sq svg{width:100%;height:100%;display:block;fill:none;stroke:currentColor;stroke-width:1.6}
+.opt[aria-pressed=true] i{outline-color:var(--red)}
+.opt[aria-pressed=true]{font-weight:600}
+footer{display:flex;gap:10px;align-items:center;padding:10px 16px 12px;border-top:1px solid var(--line)}
+footer p{margin:0;flex:1;line-height:1.15}
+#price{font:600 25px/1 "Barlow Semi Condensed",Barlow,sans-serif;display:block;font-variant-numeric:tabular-nums}
+footer small{font-size:13px;color:var(--soft)}
+#undo,#copy{min-height:46px;border-radius:23px;padding:0 16px}
+#undo{background:var(--chip)}#undo:disabled{opacity:.4;cursor:default}
+#copy{background:var(--ink);color:var(--bg);font-weight:600}
+#toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;width:max-content;max-width:86%;white-space:pre-line;user-select:text}
+#toast[hidden]{display:none}
+@media(max-width:859px){.row{min-height:122px}}
+@media(max-height:560px) and (max-width:859px){#hint{display:none}.row{padding-block:6px;min-height:0}}
+@media(min-width:860px){
+ body{grid-template:minmax(0,1fr)/minmax(0,1fr) 392px}
+ #panel{grid-template-rows:minmax(0,1fr) auto;height:100%;overflow:hidden}
+ #tabs{display:none}
+ #opts{overflow-y:auto;padding:12px 0}
+ section,section.on{display:block;padding:10px 20px}
+ section h2{display:block;font-size:21px}
+ .row{flex-wrap:wrap;padding:10px 0 4px;overflow:visible;gap:6px 2px}
+ .opt{width:68px}
+ header{inset:24px 28px auto}#hint{font-size:16px;max-width:24ch}
+ #views{right:20px;top:20px}#angles{bottom:22px}
+ footer{padding:14px 20px 18px}
+}
+</style>
+</head>
+<body>
+<main id="stage">
+ <canvas id="view" aria-label="3D car seat. Drag to turn, pinch or scroll to zoom." role="img"></canvas>
+ <div id="msg">Fitting the cover to the seat…</div>
+ <header><h1>Seat cover studio</h1><p id="hint">Drag to turn, pinch to zoom, tap a part to change it</p></header>
+ <div id="views">
+  <button id="zin" aria-label="Zoom in"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="zout" aria-label="Zoom out"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+ </div>
+ <div id="angles"><button id="show">Show off</button><button id="v-front">Front</button><button id="v-side">Side</button><button id="v-back">Back</button><button id="v-close">Stitching</button></div>
+ <div id="toast" role="status" hidden></div>
+</main>
+<div id="panel">
+ <div id="tabs" role="tablist" aria-label="What to change"></div>
+ <div id="opts"></div>
+ <footer><p><span id="price"></span><small>Sample price, full set</small></p><button id="undo" disabled>Undo</button><button id="copy">Copy design</button></footer>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+/* ---------- Catalogue: edit these lists to change what is on offer ---------- */
+const COL={black:['Jet black','#1b1b1d'],graphite:['Graphite','#4a4c50'],dove:['Dove grey','#a9a9a6'],ivory:['Ivory','#e6dfd0'],beige:['Beige','#c9b391'],tan:['Tan','#b0713c'],cognac:['Cognac','#7f4322'],coffee:['Coffee','#42291f'],wine:['Wine','#5e1522'],red:['Racing red','#b01c22'],blue:['Deep blue','#1d3563'],olive:['Olive','#565a3a']};
+const THREAD={white:['White','#f2f0ea'],black:['Black','#17171a'],red:['Red','#d21f28'],tan:['Tan','#c58244'],yellow:['Yellow','#f0b91d'],blue:['Blue','#2b6fd0'],silver:['Silver','#a7abb0'],lime:['Lime','#9ccc2b']};
+const svg=p=>`<svg viewBox="0 0 56 48" aria-hidden="true">${p}</svg>`;
+const PAT={
+ plain:['Plain',svg('')],
+ diamond:['Diamond',svg('<path d="M-4 28 28 -4 60 28M-4 20 28 52 60 20M-4 4 40 48M16 48 60 4M16 0 60 44M-4 44 40 0"/>')],
+ hex:['Honeycomb',svg('<path d="M28 4l10 6v11l-10 6-10-6V10zM18 21l-10 6v11l10 6 10-6V27M38 21l10 6v11l-10 6-10-6M18 10 8 4M38 10l10-6M8 27l-10-6M48 27l10-6"/>')],
+ flute:['Fluted',svg('<path d="M8 0v48M18 0v48M28 0v48M38 0v48M48 0v48"/>')],
+ rib:['Ribbed',svg('<path d="M0 9h56M0 19h56M0 29h56M0 39h56"/>')]};
+const dots=[];for(let y=6;y<48;y+=9)for(let x=6;x<56;x+=9)dots.push(`<circle cx="${x}" cy="${y}" r="1.6" fill="currentColor" stroke="none"/>`);
+const MAT={
+ leather:['Smooth leatherette',svg('<path d="M10 14q8-6 16 0t20-2M8 28q10-5 18 1t22-3M12 40q8-4 16 0t16-1" stroke-width="1.2"/>'),0],
+ perf:['Perforated',svg(dots.join('')),900],
+ suede:['Suede feel',svg('<path d="M8 40 20 8M18 42 30 10M28 42 40 8M38 42 48 14" stroke-width="5" opacity=".3"/>'),1600],
+ knit:['Woven fabric',svg('<path d="M0 8h56M0 16h56M0 24h56M0 32h56M0 40h56M8 0v48M16 0v48M24 0v48M32 0v48M40 0v48M48 0v48" stroke-width="1"/>'),-700]};
+const seatIcon=p=>svg(`<path d="M18 5h20q5 0 5 6v22q0 9-9 9H22q-9 0-9-9V11q0-6 5-6z"/>${p}`);
+const LAY={
+ classic:['Classic',seatIcon('<path d="M20 11h16v26H20z"/>')],
+ sport:['Sport',seatIcon('<path d="M16 10h24q-7 13-4 27H20q3-14-4-27z"/>')],
+ wide:['Wide',seatIcon('<path d="M17 9h22v29H17z"/>')]};
+const CAR={ /* generic body types, stand-ins for real scanned seats */
+ hatch:['Hatchback',svg('<path d="M4 33v-8l9-3 8-9h18l8 10 5 3v7h-4M15 33h25"/><circle cx="12" cy="33" r="4"/><circle cx="43" cy="33" r="4"/>'),7490,{w:.95,h:.95,bol:.026,hr:.92}],
+ sedan:['Sedan',svg('<path d="M3 33v-7l10-3 9-9h13l9 8 9 3v8h-4M16 33h24"/><circle cx="12" cy="33" r="4"/><circle cx="44" cy="33" r="4"/>'),8490,{w:1,h:1,bol:.036,hr:1}],
+ suv:['SUV',svg('<path d="M3 33V21l8-3 6-8h31l4 9v14h-4M16 33h24"/><circle cx="12" cy="33" r="5"/><circle cx="44" cy="33" r="5"/>'),10490,{w:1.07,h:1.06,bol:.043,hr:1.1}]};
+const PRE=[
+ ['Tan classic',{centre:'tan',sides:'black',stitch:'tan',pat:'diamond',mat:'leather',lay:'classic',pipe:'on'}],
+ ['Red sport',{centre:'black',sides:'black',stitch:'red',pat:'hex',mat:'perf',lay:'sport',pipe:'on'}],
+ ['Ivory lounge',{centre:'ivory',sides:'coffee',stitch:'white',pat:'flute',mat:'leather',lay:'wide',pipe:'off'}],
+ ['Wine suede',{centre:'wine',sides:'black',stitch:'silver',pat:'rib',mat:'suede',lay:'sport',pipe:'off'}],
+ ['Everyday grey',{centre:'dove',sides:'graphite',stitch:'black',pat:'plain',mat:'knit',lay:'classic',pipe:'on'}],
+ ['Blue tourer',{centre:'blue',sides:'dove',stitch:'white',pat:'diamond',mat:'leather',lay:'wide',pipe:'on'}]];
+const S={car:'sedan',...PRE[0][1]},KEY='seat-cover-studio-1';
+const LISTS={car:CAR,centre:COL,sides:COL,stitch:THREAD,pat:PAT,mat:MAT,lay:LAY,pipe:{on:1,off:1}};
+const valid=o=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>Object.hasOwn(LISTS,k)&&Object.hasOwn(LISTS[k],v)));
+try{Object.assign(S,valid(JSON.parse(localStorage.getItem(KEY))))}catch{}
+
+/* ---------- Controls ---------- */
+const $=i=>document.getElementById(i),past=[];
+const sw=(k,l)=>Object.entries(l).map(([id,o])=>`<button class="opt" data-k="${k}" data-v="${id}"><i style="background:${o[1]}"></i>${o[0]}</button>`).join('');
+const sq=(k,l)=>Object.entries(l).map(([id,o])=>`<button class="opt sq" data-k="${k}" data-v="${id}"><i>${o[1]}</i>${o[0]}</button>`).join('');
+const SEC=[
+ ['pre','Designs',PRE.map(([n,p],i)=>`<button class="opt" data-p="${i}"><i style="background:linear-gradient(90deg,${COL[p.sides][1]} 24%,${THREAD[p.stitch][1]} 24% 29%,${COL[p.centre][1]} 29% 71%,${THREAD[p.stitch][1]} 71% 76%,${COL[p.sides][1]} 76%)"></i>${n}</button>`).join('')],
+ ['centre','Centre',sw('centre',COL)],['sides','Sides',sw('sides',COL)],
+ ['stitch','Stitching',sw('stitch',THREAD)],
+ ['pat','Pattern',sq('pat',PAT)],['mat','Material',sq('mat',MAT)],
+ ['lay','Panel shape',sq('lay',LAY)+sq('pipe',{on:['Piping on',svg('<path d="M6 34Q28 6 50 34" stroke-width="7" stroke-linecap="round"/>')],off:['Piping off',svg('<path d="M6 34Q28 6 50 34" stroke-dasharray="5 4"/>')]})],
+ ['car','Car type',sq('car',CAR)]];
+$('tabs').innerHTML=SEC.map(([k,n])=>`<button role="tab" id="t-${k}" data-t="${k}">${n}</button>`).join('');
+$('opts').innerHTML=SEC.map(([k,n,h])=>`<section id="s-${k}" aria-label="${n}"><h2>${n}</h2><div class="row">${h}</div></section>`).join('');
+const openTab=k=>{for(const [i] of SEC){$('s-'+i).classList.toggle('on',i===k);$('t-'+i).setAttribute('aria-selected',i===k)}
+ const t=$('t-'+k),b=$('tabs');b.scrollTo({left:t.offsetLeft-b.clientWidth/2+t.offsetWidth/2,behavior:'smooth'})};
+const price=()=>CAR[S.car][2]+MAT[S.mat][2]+(S.pat==='plain'?0:800)+(S.pipe==='on'?400:0);
+const paintUI=()=>{
+ document.querySelectorAll('[data-k]').forEach(b=>b.setAttribute('aria-pressed',S[b.dataset.k]===b.dataset.v));
+ document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',Object.entries(PRE[b.dataset.p][1]).every(([k,v])=>S[k]===v)));
+ $('price').textContent='₹'+price().toLocaleString('en-IN');$('undo').disabled=!past.length;
+ try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+let apply=()=>{};
+const change=(o,keep=true)=>{if(!Object.keys(o).some(k=>S[k]!==o[k]))return;if(keep)past.push({...S});const was={...S};Object.assign(S,o);paintUI();apply(was)};
+$('opts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.p)change(PRE[b.dataset.p][1]);else change({[b.dataset.k]:b.dataset.v})});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openTab(b.dataset.t)});
+$('undo').addEventListener('click',()=>past.length&&change(past.pop(),false));
+let tt;const toast=(m,ms)=>{const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,ms)};
+$('copy').addEventListener('click',async()=>{
+ const m=`Seat cover design\nCar type: ${CAR[S.car][0]}\nCentre: ${COL[S.centre][0]}, ${MAT[S.mat][0]}, ${PAT[S.pat][0]}\nSides: ${COL[S.sides][0]}\nStitching: ${THREAD[S.stitch][0]}\nPanel shape: ${LAY[S.lay][0]}, piping ${S.pipe}\nSample price: ₹${price().toLocaleString('en-IN')}`;
+ try{await navigator.clipboard.writeText(m);toast('Design copied. Paste it into WhatsApp to share.',2600)}catch{toast(m,12000)}});
+paintUI();openTab('pre');
+
+/* ---------- 3D ---------- */
+const start=()=>{
+const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),cv=$('view'),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const R=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true,powerPreference:'high-performance'});
+R.outputEncoding=T.sRGBEncoding;R.setPixelRatio(Math.min(devicePixelRatio||1,2));
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.shadowMap.autoUpdate=false;R.localClippingEnabled=true;
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(30,1,.03,20);
+
+/* studio light: a dim room with softboxes, baked once into an environment map */
+{const e=new T.Scene(),box=(c,i,w,h,d,x,y,z)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(i),side:T.DoubleSide}));m.position.set(x,y,z);e.add(m)};
+ box('#8b8b8b',.55,10,6,10,0,2,0);box('#fff',7,3.4,.1,2,0,4.6,1.4);box('#fff',5,.1,3,1.6,-4.6,2,1.6);box('#fff',4,.1,3,1,4.6,2,0);box('#fff',3,2.4,1.6,.1,1.4,2.6,-4.7);
+ const p=new T.PMREMGenerator(R);scene.environment=p.fromScene(e,.03).texture;p.dispose()}
+const key=new T.DirectionalLight('#fff',.85);key.position.set(-.9,3.2,1.5);key.target.position.set(0,.5,0);key.castShadow=true;
+key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-.9,right:.9,top:1,bottom:-1,near:.5,far:6});key.shadow.bias=-.0006;key.shadow.normalBias=.012;key.shadow.radius=5;
+scene.add(key,key.target);
+
+/* ---- seat shape: each cushion is a rounded slab described by one function ---- */
+const pw=(v,e)=>Math.pow(Math.max(0,v),e),ss=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)},sup=(v,n)=>pw(1-pw(Math.abs(v),n),1/n);
+const mk=(car,lay)=>{const {w,h,bol,hr}=CAR[car][3],f={classic:.56,sport:.47,wide:.74}[lay],sp=lay==='sport';
+ const part=o=>({...o,box:[o.a0*o.f,(o.y1-o.y0)/2*o.H,(o.y1+o.y0)/2*o.H,o.r]});
+ return{
+ back:part({H:.335*h,B:.062,bk:.06,bol,a0:.255*w,f,r:.035,y0:-.93,y1:.7,n:4,m:4,A:t=>w*(.238+.03*ss(-1,.25,t)-.036*ss(.4,1,t)),
+  bt:t=>1-.75*ss(.25,.95,t),bend:t=>.02*Math.cos(t*1.9-.2)-.012*t*t,W:t=>sp?.92+.55*ss(-.3,.75,t)**1.5:1}),
+ base:part({H:.275,B:.08,bk:.075,bol:bol*.9,a0:.262*w,f,r:.035,y0:-.8,y1:.95,n:4,m:3.4,A:t=>w*(.262+.008*ss(1,-1,t)),
+  bt:t=>1-.55*ss(-.4,-1,t),bend:t=>-.03*ss(-.45,-1,t)-.012*ss(0,1,t),W:t=>sp?.92+.45*ss(.3,-.8,t):1}),
+ head:part({H:.098*hr,B:.05,bk:.045,bol:.004,a0:.135*w*hr,f:sp?.62:.68,r:.03,y0:-.62,y1:.62,n:3,m:3,A:t=>.135*w*hr*(1-.07*t),bt:()=>1,bend:()=>0,W:t=>1})}};
+const sd=(p,x,y)=>{const [w,h,c,r]=p.box,qx=Math.abs(x)-w+r,qy=Math.abs(y-c)-h+r;return Math.hypot(Math.max(qx,0),Math.max(qy,0))+Math.min(Math.max(qx,qy),0)-r};
+const out={d:0};
+const surf=(p,a,z,t,c)=>{const x=a*p.A(t)*pw(1-t**8,.125),y=t*p.H;let d=sd(p,x/p.W(t),y),q;
+ if(z>=0){q=c*z*(p.B+p.bol*ss(.5,.82,Math.abs(a))*p.bt(t));const k=ss(.1,.6,z)*ss(.1,.55,c);
+  q+=k*(-.0075*Math.exp(-((d/.0075)**2))+(d<0?.009*(1-Math.exp(d/.022)):.004*(1-Math.exp(-d/.02))));
+  q+=k*.0011*Math.sin(x*41+y*17)*Math.sin(y*37-x*13)}
+ else{q=c*z*p.bk;d=Math.max(d,.05)}
+ out.d=d;return V(x,y,q+p.bend(t))};
+/* samples round a superellipse: dense on the face, still smooth on the edge */
+const ring=(n,F,E,K)=>{const e=pw(.5,1/n),r=[];
+ for(let i=0;i<K/2;i++)r.push([2*i/K*e,-sup(2*i/K*e,n)]);
+ for(let i=0;i<E;i++){const z=-e+2*e*i/E;r.push([sup(z,n),z])}
+ for(let i=0;i<=F;i++){const a=e-2*e*i/F;r.push([a,sup(a,n)])}
+ for(let i=1;i<=E;i++){const z=e-2*e*i/E;r.push([-sup(z,n),z])}
+ for(let i=1;i<=K/2;i++){const a=-e+2*e*i/K;r.push([Math.min(0,a),-sup(a,n)])}return r};
+const rows=(m,N,E)=>{const e=pw(.5,1/m),r=[];for(let i=0;i<E;i++){const c=e*pw(i/E,1.3);r.push([-sup(c,m),c])}for(let i=0;i<=N;i++){const t=-e+2*e*i/N;r.push([t,sup(t,m)])}for(let i=E-1;i>=0;i--){const c=e*pw(i/E,1.3);r.push([sup(c,m),c])}return r};
+const geo=(p,F,N)=>{const L=ring(p.n,F,12,20),Q=rows(p.m,N,10),nl=L.length,nr=Q.length,P=[],pos=[],nor=[],uv=[],dd=[],ix=[],mid=L.findIndex(s=>s[1]>0&&Math.abs(s[0])<1e-9);let v=0;
+ for(const [t,c] of Q)for(const [a,z] of L){const q=surf(p,a,z,t,c);P.push(q);pos.push(q.x,q.y,q.z);dd.push(out.d)}
+ for(let j=0;j<nr;j++){const o=j*nl,arc=[0];if(j)v+=P[o+mid].distanceTo(P[o-nl+mid]);
+  for(let i=1;i<nl;i++)arc[i]=arc[i-1]+P[o+i].distanceTo(P[o+i-1]);
+  for(let i=0;i<nl;i++){uv.push(arc[mid]-arc[i],v);
+   const s=P[o+(i===nl-1?1:i+1)].clone().sub(P[o+(i?i-1:nl-2)]),u=P[Math.min(j+1,nr-1)*nl+i].clone().sub(P[Math.max(j-1,0)*nl+i]),n=u.cross(s);
+   if(j===0||j===nr-1||n.lengthSq()<1e-16)n.set(0,j<nr/2?-1:1,0);n.normalize();nor.push(n.x,n.y,n.z);
+   if(j<nr-1&&i<nl-1){const k=o+i;ix.push(k,k+nl,k+1,k+1,k+nl,k+nl+1)}}}
+ const g=new T.BufferGeometry(),A=(n,a,s)=>g.setAttribute(n,new T.Float32BufferAttribute(a,s));A('position',pos,3);A('normal',nor,3);A('uv',uv,2);A('sd',dd,1);g.setIndex(ix);return g};
+/* a point on the face, with its outward normal */
+const at=(p,x,y)=>{const f=(x,y)=>{const t=Math.min(.999,Math.max(-.999,y/p.H)),a=x*p.W(t)/(p.A(t)*pw(1-t**8,.125));return surf(p,Math.max(-.99,Math.min(.99,a)),sup(a,p.n),t,sup(t,p.m))},e=.0015,o=f(x,y);
+ return[o,f(x+e,y).sub(f(x-e,y)).cross(f(x,y+e).sub(f(x,y-e))).normalize()]};
+const outline=(p,g)=>{const [w,h,c,r0]=p.box,W=w+g,H=h+g,r=r0+g,pt=[],line=(x0,y0,x1,y1)=>{for(let i=0;i<26;i++)pt.push([x0+(x1-x0)*i/26,y0+(y1-y0)*i/26])},arc=(x,y,s)=>{for(let i=0;i<8;i++){const a=s+i/8*Math.PI/2;pt.push([x+r*Math.cos(a),y+r*Math.sin(a)])}};
+ line(W,-H+r,W,H-r);arc(W-r,H-r,0);line(W-r,H,-W+r,H);arc(-W+r,H-r,Math.PI/2);line(-W,H-r,-W,-H+r);arc(-W+r,-H+r,Math.PI);line(-W+r,-H,W-r,-H);arc(W-r,-H+r,Math.PI*1.5);return pt.map(([x,y])=>at(p,x,y+c))};
+
+/* ---- textures made in code: a height map per material and pattern ---- */
+const N=512,cells={};
+const grain=(nx,ny)=>cells[nx+','+ny]||(cells[nx+','+ny]=(()=>{let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647,px=[],o=new Float32Array(N*N);for(let i=0;i<nx*ny*2;i++)px.push(rnd());
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=i/N*nx,y=j/N*ny,cx=x|0,cy=y|0;let a=9,b=9;for(let m=-1;m<2;m++)for(let k=-1;k<2;k++){const q=(((cy+m+ny)%ny)*nx+(cx+k+nx)%nx)*2,u=cx+k+px[q]-x,v=cy+m+px[q+1]-y,d=u*u+v*v;if(d<a){b=a;a=d}else if(d<b)b=d}o[j*N+i]=Math.min(1,(Math.sqrt(b)-Math.sqrt(a))*2.6)}return o})());
+const TILE={plain:[.08,.08],diamond:[.068,.092],hex:[.052,.052*Math.sqrt(3)],flute:[.036,.072],rib:[.072,.036]},texs={};
+const tex=(mat,pat)=>texs[mat+pat]||(texs[mat+pat]=(()=>{
+ const [w,h]=TILE[pat],H=new Float32Array(N*N),sh=new Float32Array(N*N),st=new Float32Array(N*N),lea=mat==='leather'||mat==='perf',G=lea?grain(Math.round(w/.0017),Math.round(h/.0017)):mat==='suede'?grain(Math.round(w/.0009),Math.round(h/.0009)):null;
+ const hx=Math.round(w/.0052),hy=Math.round(h/.0052),kx=Math.round(w/.0024),ky=Math.round(h/.0024),hc=[[0,0],[w,0],[0,h],[w,h],[w/2,h/2],[-w/2,h/2],[w*1.5,h/2],[w/2,-h/2],[w/2,h*1.5]],fr=v=>Math.abs(v-Math.round(v)),L=.0048;
+ for(let j=0,k=0;j<N;j++)for(let i=0;i<N;i++,k++){const u=i/N,v=j/N,x=u*w,y=v*h;let d=1,al=0,D=.03,dp=0;
+  if(pat==='diamond'){const g=1/Math.hypot(1/w,1/h),p=fr(u+v)*g,q=fr(u-v)*g,n=2*Math.round(Math.hypot(w,h)/L/2);d=Math.min(p,q);al=(p<q?u-v:u+v)*n/2;D=.024;dp=.0065}
+  else if(pat==='hex'){let a=9,b=9,A,B;for(const c of hc){const e=Math.hypot(x-c[0],y-c[1]);if(e<a){b=a;B=A;a=e;A=c}else if(e<b){b=e;B=c}}const X=B[0]-A[0],Y=B[1]-A[1],g=Math.hypot(X,Y);d=(b*b-a*a)/2/g;al=(-(x-(A[0]+B[0])/2)*Y+(y-(A[1]+B[1])/2)*X)/g/L;D=.022;dp=.006}
+  else if(pat==='flute'){d=fr(u)*w;al=v*Math.round(h/L);D=.018;dp=.006}
+  else if(pat==='rib'){d=fr(v)*h;al=u*Math.round(w/L);D=.018;dp=.006}
+  const puff=dp?1-(1-Math.min(1,d/D))**2.4:1;let z=dp*puff,s=dp?.6+.4*ss(0,.009,d):1;
+  if(lea){z+=.00013*G[k];s*=.93+.07*G[k]}else if(mat==='suede'){z+=.00007*G[k];s*=.86+.14*G[k]}
+  else{const a=Math.sin(Math.PI*2*u*kx),b=Math.sin(Math.PI*2*v*ky),q=(a*b+1)/2;z+=.00035*q;s*=.68+.32*q}
+  if(mat==='perf'&&(!dp||d>.0042)){const e=Math.hypot((fr(u*hx-.5))*w/hx,(fr(v*hy-.5))*h/hy),q=ss(.00095,.0006,e);z-=.0004*q;s*=1-.85*q}
+  if(dp){const q=ss(.0009,.00055,d)*ss(.39,.33,fr(al));st[k]=q;z+=.0007*q;s+=(1-s)*q*.8}
+  H[k]=z;sh[k]=s}
+ const nm=new Uint8Array(N*N*4),ex=N/w/2,ey=N/h/2;for(let j=0,k=0;j<N;j++)for(let i=0;i<N;i++,k++){const a=(H[j*N+(i+1)%N]-H[j*N+(i+N-1)%N])*ex,b=(H[((j+1)%N)*N+i]-H[((j+N-1)%N)*N+i])*ey,l=1/Math.sqrt(a*a+b*b+1);nm.set([127.5-a*l*127.5,127.5-b*l*127.5,127.5+l*127.5,255],k*4)}
+ return{w,h,sh,st,n:dt(nm,w,h)}})());
+function dt(a,w,h,srgb){const t=new T.DataTexture(a,N,N,T.RGBAFormat);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(1/w,1/h);t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=Math.min(8,R.capabilities.getMaxAnisotropy());if(srgb)t.encoding=T.sRGBEncoding;t.needsUpdate=true;return t}
+const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const dress=(m,mat,pat,col,thr)=>{const x=tex(mat,pat),c=rgb(col),t=rgb(thr);if(!m.map){m.map=dt(new Uint8Array(N*N*4),x.w,x.h,true)}
+ const a=m.map.image.data;for(let k=0,o=0;k<N*N;k++,o+=4){const s=x.sh[k],q=x.st[k];for(let i=0;i<3;i++)a[o+i]=(c[i]*(1-q)+t[i]*q)*s;a[o+3]=255}
+ m.map.repeat.set(1/x.w,1/x.h);m.map.needsUpdate=true;m.normalMap=x.n;
+ m.roughness={leather:.46,perf:.5,suede:.98,knit:.92}[mat];m.envMapIntensity={leather:.8,perf:.75,suede:.5,knit:.6}[mat]};
+const cut=sign=>{const m=new T.MeshStandardMaterial({});m.onBeforeCompile=s=>{s.vertexShader='attribute float sd;varying float vD;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvD=sd;');s.fragmentShader='varying float vD;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>\nif(vD*${sign}>0.)discard;`)};m.customProgramCacheKey=()=>'cut'+sign;return m};
+const M={centre:cut('1.'),sides:cut('-1.'),stitch:new T.MeshStandardMaterial({roughness:.6}),plastic:new T.MeshStandardMaterial({color:new T.Color('#2a2b2e').convertSRGBToLinear(),roughness:.6,envMapIntensity:.7}),steel:new T.MeshStandardMaterial({color:new T.Color('#b9bbbe').convertSRGBToLinear(),roughness:.42,metalness:1})};
+
+/* the bare factory seat, seen only while the cover slides on: one plane hides the cover below a line, the other hides the bare seat above it */
+M.bare=new T.MeshStandardMaterial({});let bares=[];
+const over=new T.Plane(V(0,1,0),10),under=new T.Plane(V(0,-1,0),0);for(const k of['centre','sides','stitch'])M[k].clippingPlanes=[over];M.bare.clippingPlanes=[under];
+const wipe=y=>{const on=y!==null;over.constant=on?-y:10;under.constant=on?y:0;for(const b of bares)b.visible=on};
+
+/* ---- assemble ---- */
+const seat=new T.Group();scene.add(seat);
+const floor=new T.Mesh(new T.PlaneGeometry(6,6),new T.ShadowMaterial({opacity:.07}));floor.rotation.x=-Math.PI/2;floor.position.y=.1;floor.receiveShadow=true;scene.add(floor);
+{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),r=g.createRadialGradient(64,64,8,64,64,64);r.addColorStop(0,'rgba(0,0,0,.6)');r.addColorStop(.55,'rgba(0,0,0,.25)');r.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=r;g.fillRect(0,0,128,128);
+ const m=new T.Mesh(new T.PlaneGeometry(1.15,1.2),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.y=.102;scene.add(m)}
+let show=null;const bead=new T.SphereGeometry(1,7,5);let hits=[];
+const build=()=>{
+ seat.traverse(o=>{if(o.geometry&&o.geometry!==bead)o.geometry.dispose()});seat.clear();hits=[];bares=[];
+ const D=mk(S.car,S.lay),z=CAR[S.car][3],mesh=(g,m,to)=>{const o=new T.Mesh(g,m);o.castShadow=o.receiveShadow=true;to.add(o);return o};
+ const add=(p,F,NN)=>{const G=new T.Group(),g=geo(p,F,NN);for(const k of['centre','sides'])hits.push(mesh(g,M[k],G));
+  {const o=mesh(g,M.bare,G);o.castShadow=false;o.visible=!!show;bares.push(o)}
+  const tube=(pts,r,closed)=>mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts,closed),pts.length*2,r,7,closed),M.stitch,G);
+  if(S.pipe==='on')tube(outline(p,0).map(([q,n])=>q.clone().addScaledVector(n,.0032)),.0032,true);
+  /* edge seam that runs up one side, over the top and down the other */
+  {const zz=.3,a=sup(zz,p.n),q=rows(p.m,30,7).slice(1),l=q.map(([t,c])=>surf(p,a,zz,t,c)),r=q.map(([t,c])=>surf(p,-a,zz,t,c)).reverse();tube([...l,...r.slice(1)],.0022,false)}
+  const mats=[],mm=new T.Matrix4();
+  for(const o of[-.0085,.0085]){const l=outline(p,o);l.push(l[0]);const len=[0];for(let i=1;i<l.length;i++)len[i]=len[i-1]+l[i][0].distanceTo(l[i-1][0]);const tot=len[len.length-1],n=Math.round(tot/.0074);
+   for(let k=0,i=1;k<n;k++){const s=(k+.5)/n*tot;while(len[i]<s)i++;const f=(s-len[i-1])/(len[i]-len[i-1]),q=l[i-1][0].clone().lerp(l[i][0],f),nn=l[i-1][1].clone().lerp(l[i][1],f).normalize(),t=l[i][0].clone().sub(l[i-1][0]).normalize(),b=nn.clone().cross(t).normalize();
+    mm.makeBasis(t.multiplyScalar(.0026),b.multiplyScalar(.00075),nn.clone().multiplyScalar(.0007));mm.setPosition(q.addScaledVector(nn,.0003));mats.push(mm.clone())}}
+  const I=new T.InstancedMesh(bead,M.stitch,mats.length);mats.forEach((m,i)=>I.setMatrixAt(i,m));I.frustumCulled=false;G.add(I);seat.add(G);return G};
+ const base=add(D.base,72,60);base.rotation.x=-Math.PI/2+.1;base.position.set(0,.325,.07);
+ const back=new T.Group();back.position.set(0,.36,-.165);back.rotation.x=-.23;seat.add(back);
+ const b=add(D.back,72,76);b.position.y=D.back.H-.015;back.add(b);
+ const top=D.back.H*2-.015,h=add(D.head,48,36);h.position.set(0,top+.045+D.head.H,.022);h.rotation.x=.08;back.add(h);
+ for(const s of[-1,1]){const c=mesh(new T.CylinderGeometry(.0065,.0065,.16,14),M.steel,back);c.position.set(s*.055,top+.03,.004);const k=mesh(new T.CylinderGeometry(.014,.016,.016,18),M.plastic,back);k.position.set(s*.055,top+.004,.004)}
+ /* side trims, recliner, frame and rails */
+ const W=.268*z.w,sh=new T.Shape();sh.moveTo(-.2,.0);sh.lineTo(.2,.0);sh.quadraticCurveTo(.285,.005,.27,.075);sh.quadraticCurveTo(.1,.085,-.03,.1);sh.quadraticCurveTo(-.1,.12,-.14,.2);sh.quadraticCurveTo(-.185,.245,-.235,.19);sh.quadraticCurveTo(-.27,.06,-.2,0);
+ const eg=()=>new T.ExtrudeGeometry(sh,{depth:.022,bevelSize:.008,bevelThickness:.008,bevelSegments:4,curveSegments:20});
+ for(const s of[-1,1]){const t=mesh(eg(),M.plastic,seat);t.rotation.y=-Math.PI/2;t.position.set(s*(W+.006)+.011,.2,.02);
+  const r=mesh(new T.BoxGeometry(.03,.02,.56),M.steel,seat);r.position.set(s*W*.78,.111,.02);
+  for(const q of[-.2,.22]){const l=mesh(new T.BoxGeometry(.034,.1,.12),M.plastic,seat);l.position.set(s*W*.78,.175,q)}}
+ const f=mesh(new T.BoxGeometry(W*1.8,.07,.42),M.plastic,seat);f.position.set(0,.235,.03);
+ const kn=mesh(new T.CylinderGeometry(.03,.034,.02,28),M.plastic,seat);kn.rotation.z=Math.PI/2;kn.position.set(W+.04,.33,-.14);
+ const lv=mesh(new T.CylinderGeometry(.009,.013,.12,14),M.plastic,seat);lv.rotation.x=Math.PI/2;lv.position.set(W+.042,.245,.1);
+ seat.updateMatrixWorld(true);R.shadowMap.needsUpdate=true};
+
+/* ---- camera ---- */
+const O=new T.OrbitControls(cam,cv);Object.assign(O,{enableDamping:true,dampingFactor:.09,enablePan:false,rotateSpeed:.75,zoomSpeed:.9,minDistance:.28,maxDistance:5,minPolarAngle:.25,maxPolarAngle:1.62});
+let free=false,tw=null,q=0;const go=()=>{if(!q)q=requestAnimationFrame(frame)};
+const fit=()=>{const t=Math.tan(cam.fov*Math.PI/360),a=cam.aspect;return Math.max(.77/t,.47/t/a)+.2};
+const VW={front:[.55,1.36],side:[1.5,1.42],back:[Math.PI-.5,1.32]};
+const pose=(tg,az,po,d)=>{const s=Math.sin(po);return{tg,az,po,d,p:V(tg.x+d*s*Math.sin(az),tg.y+d*Math.cos(po),tg.z+d*s*Math.cos(az))}};
+const here=()=>{const o=cam.position.clone().sub(O.target),s=new T.Spherical().setFromVector3(o);return{tg:O.target.clone(),az:s.theta,po:s.phi,d:s.radius}};
+const put=p=>{cam.position.copy(p.p);O.target.copy(p.tg);cam.lookAt(p.tg)};
+const fly=(to,ms=650)=>{stop();if(still)ms=1;const f=here();let d=to.az-f.az;d-=Math.round(d/2/Math.PI)*2*Math.PI;tw={f,to,d,t:performance.now(),ms};go()};
+const centre=()=>V(0,.64,-.05),whole=n=>pose(centre(),...VW[n],fit());
+const view=n=>{free=n==='close';if(n!=='close')return fly(whole(n));const t=seat.localToWorld(V(-.13,.72,-.1));fly(pose(t,.35,1.3,.52))};
+const pulse={m:null,t:0};
+/* ---- show off: [time in ms, camera] stops; the cover slides on between WIPE times ---- */
+const WIPE=[900,2900],stop=()=>{if(!show)return;show=null;wipe(null);$('show').textContent='Show off';go()};
+$('show').addEventListener('click',()=>{if(show)return stop();
+ if(!M.bare.map)dress(M.bare,'knit','plain','#77797c','#000000');
+ const f=whole('front'),turn=2*Math.PI,from=here(),L=(x,y)=>seat.localToWorld(V(x,y,-.1));from.az=f.az-Math.atan2(Math.sin(f.az-from.az),Math.cos(f.az-from.az));
+ const end={...f,az:f.az+turn};tw=null;free=true;$('hint').classList.add('off');$('show').textContent='Stop';
+ show={t:performance.now(),k:still?[[0,f],[3400,f]]:[[0,from],[900,f],[2700,f],[9200,end],[10700,pose(L(-.13,.74),turn+.4,1.3,.52)],[12900,pose(L(.09,.56),turn+.05,1.2,.5)],[14200,end]]};wipe(1.35);go()});
+const tour=now=>{const s=now-show.t,K=show.k,y=s<WIPE[1]?1.35-1.25*ss(...WIPE,s):null;if(y!==null||bares[0].visible)wipe(y);
+ let i=1;while(i<K.length-1&&s>K[i][0])i++;const [a,f]=K[i-1],[b,to]=K[i],k=ss(a,b,s),m=(p,q)=>p+(q-p)*k,spin=Math.abs(to.az-f.az)>5?Math.sin(k*Math.PI):0;
+ put(pose(f.tg.clone().lerp(to.tg,k),m(f.az,to.az),m(f.po,to.po)-.14*spin,m(f.d,to.d)*(1-.08*spin)));
+ if(s>=K[K.length-1][0]){stop();free=false}};
+function frame(now){q=0;let more=false;
+ if(show){tour(now);more=true}
+ else if(tw){const k=Math.min(1,Math.max(0,(now-tw.t)/tw.ms)),e=1-(1-k)**3,{f,to,d}=tw,m=(a,b)=>a+(b-a)*e;put(pose(f.tg.clone().lerp(to.tg,e),f.az+d*e,m(f.po,to.po),m(f.d,to.d)));if(k<1)more=true;else tw=null}
+ else O.update();
+ if(pulse.m){const k=(now-pulse.t)/420;if(k<1){pulse.m.emissive.setScalar(.16*Math.sin(Math.max(0,k)*Math.PI));more=true}else{pulse.m.emissive.setScalar(0);pulse.m=null}}
+ document.querySelector('header').classList.toggle('off',cam.position.distanceTo(O.target)<fit()*.8);
+ R.render(scene,cam);if(more)go()}
+O.addEventListener('change',go);O.addEventListener('start',()=>{stop();tw=null;free=true;$('hint').classList.add('off')});
+const flash=m=>{if(still)return;if(pulse.m)pulse.m.emissive.setScalar(0);pulse.m=m;pulse.t=performance.now();go()};
+for(const n of['front','side','back','close'])$('v-'+n).addEventListener('click',()=>view(n));
+const zoom=k=>{const h=here();free=true;h.d=Math.min(O.maxDistance,Math.max(O.minDistance,h.d*k));if(h.d>fit()*.9)h.tg=centre();fly(pose(h.tg,h.az,h.po,h.d),260)};
+$('zin').addEventListener('click',()=>zoom(.68));$('zout').addEventListener('click',()=>zoom(1.47));
+/* tap a part to edit it, double tap to zoom to that spot */
+let dn=null,last=0;const ray=new T.Raycaster(),mp=new T.Vector2();
+cv.addEventListener('pointerdown',e=>{dn=e.isPrimary?[e.clientX,e.clientY,e.timeStamp]:null});
+cv.addEventListener('pointerup',e=>{if(!dn||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>8||e.timeStamp-dn[2]>350)return;dn=null;
+ const r=cv.getBoundingClientRect();mp.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);ray.setFromCamera(mp,cam);const h=ray.intersectObjects(hits.filter((_,i)=>i%2===0))[0];if(!h)return;
+ if(e.timeStamp-last<340){last=0;const o=here();free=true;if(o.d<.8)return view('front');return fly(pose(h.point.clone(),o.az,o.po,.6))}
+ last=e.timeStamp;const k=h.object.geometry.attributes.sd.getX(h.face.a)<0?'centre':'sides';openTab(k);$('s-'+k).scrollIntoView({block:'nearest',behavior:still?'auto':'smooth'});flash(M[k])});
+const size=()=>{const w=$('stage').clientWidth,h=$('stage').clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;
+ /* keep the seat clear of the angle buttons */
+ cam.setViewOffset(w,h,0,h*.065,w,h);cam.updateProjectionMatrix();if(!free&&!tw){const o=here();put(o.d>.1?pose(centre(),o.az,o.po,fit()):whole('front'))}O.update();R.render(scene,cam)};
+
+apply=was=>{const ch=k=>!was||was[k]!==S[k];
+ if(ch('centre')||ch('stitch')||ch('pat')||ch('mat'))dress(M.centre,S.mat,S.pat,COL[S.centre][1],THREAD[S.stitch][1]);
+ if(ch('sides'))dress(M.sides,'leather','plain',COL[S.sides][1],'#000000');
+ if(ch('stitch'))M.stitch.color.set(THREAD[S.stitch][1]).convertSRGBToLinear();
+ if(ch('car')||ch('lay')||ch('pipe'))build();go()};
+apply();
+cam.position.set(0,.6,4);O.target.copy(centre());size();
+const rz=new ResizeObserver(size);rz.observe($('stage'));
+$('msg').hidden=true;
+if(!still&&!document.hidden){const p=whole('front');put(pose(p.tg,p.az+.9,p.po,p.d));fly(p,1300)}
+window.studio={R,view};
+};
+const fail=()=>{$('msg').textContent='The 3D view could not start on this device. Try an up-to-date Chrome or Safari.'};
+if(!window.THREE||!THREE.OrbitControls)fail();else setTimeout(()=>{try{const t=performance.now();start();window.studio.ms=Math.round(performance.now()-t)}catch(e){console.error(e);$('msg').hidden=false;fail()}},30);
+}
+</script>
+</body>
+</html>
